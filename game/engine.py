@@ -1,9 +1,8 @@
 """Hardware-independent Tamagotchi game logic.
 
 No wall-clock reads, no dataclasses/enum, no f-string-only tricks beyond
-what MicroPython supports -- this module runs unmodified on CPython (the
-desktop simulator) and on MicroPython (the Pico). Callers own time: drive
-the simulation with update(dt_seconds) every frame/tick.
+what MicroPython supports. Callers own time: drive the simulation with
+update(dt_seconds) every frame/tick.
 """
 
 import random
@@ -18,8 +17,8 @@ EVENT_FED = "fed"
 EVENT_FEED_BLOCKED = "feed_blocked"
 EVENT_CLEANED = "cleaned"
 EVENT_CLEAN_BLOCKED = "clean_blocked"
-EVENT_PET = "pet"
-EVENT_PET_BLOCKED = "pet_blocked"
+EVENT_PLAY = "play"
+EVENT_PLAY_BLOCKED = "play_blocked"
 EVENT_POOPED = "pooped"
 EVENT_HUNGRIER = "hungrier"
 EVENT_SAD = "sadder"
@@ -57,9 +56,9 @@ class Tamagotchi:
         self.last_food = None
 
         self._hatch_timer = config.HATCH_TIME_SEC
-        self._time_since_pet = 0.0
+        self._time_since_play = 0.0
         self._sadness_timer = config.SADNESS_TICK_SEC
-        self._pet_cooldown = 0.0
+        self._play_cooldown = 0.0
         self._clean_cooldown = 0.0
         self._poop_timer = _rand_range(self._rng, *config.POOP_INTERVAL_RANGE_SEC)
         self._hunger_timer = _rand_range(self._rng, *config.HUNGER_DECAY_INTERVAL_RANGE_SEC)
@@ -132,16 +131,16 @@ class Tamagotchi:
         self._maybe_grow_up()
         return True
 
-    def pet(self):
+    def play(self):
         if self.is_egg:
             return False
-        if self._pet_cooldown > 0:
-            self.events.append((EVENT_PET_BLOCKED, None))
+        if self._play_cooldown > 0:
+            self.events.append((EVENT_PLAY_BLOCKED, None))
             return False
-        self._pet_cooldown = config.PET_COOLDOWN_SEC
-        self._time_since_pet = 0.0
-        self._adjust_happiness(config.PET_HAPPINESS_GAIN)
-        self.events.append((EVENT_PET, None))
+        self._play_cooldown = config.PLAY_COOLDOWN_SEC
+        self._time_since_play = 0.0
+        self._adjust_happiness(config.PLAY_HAPPINESS_GAIN)
+        self.events.append((EVENT_PLAY, None))
         self._maybe_grow_up()
         return True
 
@@ -149,8 +148,8 @@ class Tamagotchi:
 
     def update(self, dt):
         """Advance the simulation by dt seconds. Call every frame/tick."""
-        if self._pet_cooldown > 0:
-            self._pet_cooldown = max(0.0, self._pet_cooldown - dt)
+        if self._play_cooldown > 0:
+            self._play_cooldown = max(0.0, self._play_cooldown - dt)
         if self._clean_cooldown > 0:
             self._clean_cooldown = max(0.0, self._clean_cooldown - dt)
 
@@ -160,7 +159,7 @@ class Tamagotchi:
                 self._hatch()
             return
 
-        self._time_since_pet += dt
+        self._time_since_play += dt
 
         self._poop_timer -= dt
         if self._poop_timer <= 0:
@@ -181,7 +180,7 @@ class Tamagotchi:
         neglected = (
             self.hunger < config.STARVING_THRESHOLD
             or self.poop_count > 0
-            or self._time_since_pet > config.NEGLECT_PET_WINDOW_SEC
+            or self._time_since_play > config.NEGLECT_PLAY_WINDOW_SEC
         )
         if neglected:
             self._sadness_timer -= dt
